@@ -1,0 +1,100 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Dashboard</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header>
+  <h1>Student Dashboard</h1>
+  <nav><span id="who" class="muted" style="color:#dbe7ff"></span><button onclick="logout()">Logout</button></nav>
+</header>
+<div class="container">
+  <div class="card">
+    <h2>My Profile</h2>
+    <p class="muted">Create your student profile once (links to your login). Needed before applying.</p>
+    <form id="profileForm" class="grid">
+      <div><label>Full Name</label><input id="pName" required></div>
+      <div><label>Branch</label><input id="pBranch" placeholder="CSE"></div>
+      <div><label>CGPA</label><input id="pCgpa" type="number" step="0.01" min="0" max="10"></div>
+      <div><label>Graduation Year</label><input id="pYear" type="number" placeholder="2026"></div>
+      <div style="grid-column:1/-1"><label>Resume URL</label><input id="pResume" placeholder="https://..."></div>
+      <div style="grid-column:1/-1"><button class="primary" type="submit">Save Profile</button> <span id="pMsg" class="msg"></span></div>
+    </form>
+    <div id="profileInfo" class="muted"></div>
+  </div>
+
+  <div class="card">
+    <h2>Available Jobs</h2>
+    <table><thead><tr><th>ID</th><th>Company</th><th>Title</th><th>Min CGPA</th><th>Deadline</th><th>Action</th></tr></thead>
+    <tbody id="jobsBody"></tbody></table>
+    <div id="jobsMsg" class="msg"></div>
+  </div>
+
+  <div class="card">
+    <h2>My Applications</h2>
+    <button class="primary small" onclick="loadMyApps()">Refresh</button>
+    <table><thead><tr><th>ID</th><th>Job</th><th>Status</th><th>Applied At</th></tr></thead>
+    <tbody id="appsBody"></tbody></table>
+    <div id="appsMsg" class="msg"></div>
+  </div>
+</div>
+<script src="/js/api.js"></script>
+<script>
+const auth = requireRole('STUDENT');
+let myStudent = null;
+if (auth) { document.getElementById('who').textContent = auth.name + ' (' + auth.email + ')'; document.getElementById('pName').value = auth.name; }
+
+async function loadProfile() {
+  try {
+    const list = await api('/api/students');
+    myStudent = list.find(s => s.email === auth.email) || null;
+    if (myStudent) {
+      document.getElementById('profileInfo').textContent = 'Profile found (Student ID: ' + myStudent.id + ', CGPA: ' + (myStudent.cgpa ?? '-') + ', Branch: ' + (myStudent.branch ?? '-') + ')';
+      pBranch.value = myStudent.branch || ''; pCgpa.value = myStudent.cgpa || ''; pYear.value = myStudent.graduationYear || ''; pResume.value = myStudent.resumeUrl || '';
+      loadMyApps();
+    } else {
+      document.getElementById('profileInfo').textContent = 'No profile yet. Save one below.';
+    }
+  } catch (e) { document.getElementById('profileInfo').textContent = 'Could not load profile: ' + e.message; }
+}
+
+document.getElementById('profileForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const body = { name: pName.value.trim(), email: auth.email, password: auth.password, branch: pBranch.value.trim(), cgpa: pCgpa.value ? Number(pCgpa.value) : null, graduationYear: pYear.value ? Number(pYear.value) : null, resumeUrl: pResume.value.trim() };
+  try {
+    if (myStudent) { await api('/api/students/' + myStudent.id, {method:'PUT', body: JSON.stringify(body)}); showMsg('pMsg','Profile updated.', true); }
+    else { await api('/api/students', {method:'POST', body: JSON.stringify(body)}); showMsg('pMsg','Profile created.', true); }
+    await loadProfile();
+  } catch (err) { showMsg('pMsg', err.message); }
+});
+
+async function loadJobs() {
+  try {
+    const jobs = await api('/api/jobs');
+    jobsBody.innerHTML = jobs.map(j => `<tr><td>${j.id}</td><td>${j.companyName||''}</td><td>${j.title}</td><td>${j.minCgpa ?? '-'}</td><td>${j.deadline ?? '-'}</td><td><button class="primary small" onclick="applyJob(${j.id})">Apply</button></td></tr>`).join('') || '<tr><td colspan="6">No jobs yet.</td></tr>';
+  } catch (e) { showMsg('jobsMsg', e.message); }
+}
+
+async function applyJob(jobId) {
+  if (!myStudent) { showMsg('jobsMsg', 'Create your profile first.'); return; }
+  try {
+    await api('/api/applications', {method:'POST', body: JSON.stringify({studentId: myStudent.id, jobId})});
+    showMsg('jobsMsg', 'Applied to job #' + jobId, true);
+    loadMyApps();
+  } catch (e) { showMsg('jobsMsg', e.message); }
+}
+
+async function loadMyApps() {
+  if (!myStudent) return;
+  try {
+    const apps = await api('/api/applications/student/' + myStudent.id);
+    appsBody.innerHTML = apps.map(a => `<tr><td>${a.id}</td><td>${a.jobTitle}</td><td>${a.status}</td><td>${a.appliedAt ? a.appliedAt.replace('T',' ').slice(0,19) : ''}</td></tr>`).join('') || '<tr><td colspan="4">No applications yet.</td></tr>';
+  } catch (e) { showMsg('appsMsg', e.message); }
+}
+
+loadProfile(); loadJobs();
+</script>
+</body>
+</html>

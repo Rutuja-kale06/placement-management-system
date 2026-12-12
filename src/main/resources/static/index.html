@@ -1,0 +1,77 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Campus Placement Portal</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header><h1>Campus Placement & Recruitment System</h1></header>
+<div class="container">
+  <div class="grid">
+    <div class="card">
+      <h2>Login</h2>
+      <form id="loginForm">
+        <label>Email</label><input type="email" id="loginEmail" required>
+        <label>Password</label><input type="password" id="loginPassword" required>
+        <button class="primary" type="submit">Login</button>
+        <div id="loginMsg" class="msg"></div>
+      </form>
+      <p class="muted">Use the email/password you registered with. (Admin can also be created via register.)</p>
+    </div>
+    <div class="card">
+      <h2>Register</h2>
+      <form id="registerForm">
+        <label>Full Name</label><input id="regName" required>
+        <label>Email</label><input type="email" id="regEmail" required>
+        <label>Password (min 6)</label><input type="password" id="regPassword" minlength="6" required>
+        <label>Role</label>
+        <select id="regRole">
+          <option value="STUDENT">STUDENT</option>
+          <option value="RECRUITER">RECRUITER</option>
+          <option value="ADMIN">ADMIN</option>
+        </select>
+        <button class="primary" type="submit">Register</button>
+        <div id="regMsg" class="msg"></div>
+      </form>
+    </div>
+  </div>
+  <div class="card">
+    <h2>How it works</h2>
+    <p class="muted">Students view/apply to jobs. Recruiters post jobs & manage applications. Admin manages everything. This frontend talks to Spring Boot REST APIs at <code>/api/*</code>.</p>
+  </div>
+</div>
+<script src="/js/api.js"></script>
+<script>
+const goByRole = (role) => {
+  if (role === 'STUDENT') window.location.href = '/student.html';
+  else if (role === 'RECRUITER') window.location.href = '/recruiter.html';
+  else window.location.href = '/admin.html';
+};
+
+document.getElementById('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const email = loginEmail.value.trim(), password = loginPassword.value;
+  try {
+    const res = await fetch('/api/auth/login', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({email, password})});
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Login failed');
+    setAuth({ userId: data.userId, name: data.name, email, password, role: data.role });
+    goByRole(data.role);
+  } catch (err) { showMsg('loginMsg', err.message); }
+});
+
+document.getElementById('registerForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const body = { name: regName.value.trim(), email: regEmail.value.trim(), password: regPassword.value, role: regRole.value };
+  try {
+    const res = await fetch('/api/auth/register', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || Object.values(data).join(', ') || 'Registration failed');
+    showMsg('regMsg', 'Registered as ' + data.role + '. Now login.', true);
+    e.target.reset();
+  } catch (err) { showMsg('regMsg', err.message); }
+});
+</script>
+</body>
+</html>

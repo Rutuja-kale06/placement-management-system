@@ -1,0 +1,51 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header>
+  <h1>Admin / Placement Officer Dashboard</h1>
+  <nav><span id="who" class="muted" style="color:#dbe7ff"></span><button onclick="logout()">Logout</button></nav>
+</header>
+<div class="container">
+  <div class="card">
+    <h2>Students</h2>
+    <button class="primary small" onclick="loadStudents()">Refresh</button>
+    <table><thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Branch</th><th>CGPA</th><th>Grad Year</th></tr></thead>
+    <tbody id="studentsBody"></tbody></table>
+  </div>
+  <div class="card">
+    <h2>Companies</h2>
+    <button class="primary small" onclick="loadCompanies()">Refresh</button>
+    <table><thead><tr><th>ID</th><th>Name</th><th>Location</th><th>Website</th></tr></thead>
+    <tbody id="companiesBody"></tbody></table>
+  </div>
+  <div class="card">
+    <h2>Jobs</h2>
+    <button class="primary small" onclick="loadJobs()">Refresh</button>
+    <table><thead><tr><th>ID</th><th>Company</th><th>Title</th><th>Min CGPA</th><th>Deadline</th></tr></thead>
+    <tbody id="jobsBody"></tbody></table>
+  </div>
+  <div class="card">
+    <h2>Applications</h2>
+    <button class="primary small" onclick="loadApps()">Refresh</button>
+    <table><thead><tr><th>ID</th><th>Student</th><th>Job</th><th>Status</th><th>Applied At</th></tr></thead>
+    <tbody id="appsBody"></tbody></table>
+    <div id="msg" class="msg"></div>
+  </div>
+</div>
+<script src="/js/api.js"></script>
+<script>
+const auth = requireRole('ADMIN');
+if (auth) document.getElementById('who').textContent = auth.name + ' (' + auth.email + ')';
+async function loadStudents(){ try{ const d=await api('/api/students'); studentsBody.innerHTML=d.map(s=>`<tr><td>${s.id}</td><td>${s.name}</td><td>${s.email}</td><td>${s.branch||''}</td><td>${s.cgpa??''}</td><td>${s.graduationYear??''}</td></tr>`).join('')||'<tr><td colspan="6">None</td></tr>'; }catch(e){ showMsg('msg',e.message);} }
+async function loadCompanies(){ try{ const d=await api('/api/companies'); companiesBody.innerHTML=d.map(c=>`<tr><td>${c.id}</td><td>${c.name}</td><td>${c.location||''}</td><td>${c.website||''}</td></tr>`).join('')||'<tr><td colspan="4">None</td></tr>'; }catch(e){ showMsg('msg',e.message);} }
+async function loadJobs(){ try{ const d=await api('/api/jobs'); jobsBody.innerHTML=d.map(j=>`<tr><td>${j.id}</td><td>${j.companyName||''}</td><td>${j.title}</td><td>${j.minCgpa??''}</td><td>${j.deadline||''}</td></tr>`).join('')||'<tr><td colspan="5">None</td></tr>'; }catch(e){ showMsg('msg',e.message);} }
+async function loadApps(){ try{ const d=await api('/api/applications'); appsBody.innerHTML=d.map(a=>`<tr><td>${a.id}</td><td>${a.studentName} (#${a.studentId})</td><td>${a.jobTitle} (#${a.jobId})</td><td>${a.status}</td><td>${(a.appliedAt||'').replace('T',' ').slice(0,19)}</td></tr>`).join('')||'<tr><td colspan="5">None</td></tr>'; }catch(e){ showMsg('msg',e.message);} }
+loadStudents(); loadCompanies(); loadJobs(); loadApps();
+</script>
+</body>
+</html>
